@@ -1,3 +1,8 @@
+function driveImg(s, size = 800) {
+  const m = String(s || "").match(/drive\.google\.com\/[^\s]*?([-\w]{25,})/);
+  return m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w${size}` : "";
+}
+
 // =========================================================
 // 🌳 ส่วนที่ 1: ระบบจัดการข้อมูลคลาวด์และแสดงผลคลาวด์
 // =========================================================
@@ -104,7 +109,13 @@ function renderTrees(){
   const grid = document.getElementById("treeGrid");
   grid.innerHTML = list.length ? list.map(t=>`
     <article class="tree-card" data-code="${t.code}">
-      <div class="tc-top"><span class="code">${t.code}</span>${t.icon}</div>
+<div class="tc-top">
+  <span class="code">${t.code}</span>
+  ${driveImg(t.note,400)
+    ? `<img src="${driveImg(t.note,400)}" alt="" onerror="this.remove()">`
+    : t.icon}
+</div>
+
       <div class="tc-body">
         <h4>${t.name}</h4>
         <p class="sci">${t.sci}</p>
@@ -121,7 +132,9 @@ function renderTrees(){
 function openModal(code){
   const t = trees.find(x=>x.code===code); if(!t) return;
   document.getElementById("modalBody").innerHTML = `
-    <div style="font-size:3rem;text-align:center">${t.icon}</div>
+ ${driveImg(t.note)
+  ? `<img class="modal-photo" src="${driveImg(t.note)}" alt="" onerror="this.remove()">`
+  : `<div style="font-size:3rem;text-align:center">${t.icon}</div>`}
     <h3 style="text-align:center">${t.name}</h3>
     <p style="text-align:center;font-style:italic;color:#889;margin-bottom:18px">${t.sci}</p>
     <div class="info-line"><span>รหัสต้นไม้</span><b>${t.code}</b></div>
