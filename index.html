@@ -6,7 +6,8 @@
 <title>TMR-Forest🌳 | สำรวจต้นไม้โรงเรียนท่าม่วงราษฎร์บำรุง</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=map1">
 </head>
 <body>
 
@@ -15,13 +16,13 @@
     <a href="#home" class="logo"><img src="TMR3.png" alt="โลโก้ TMR3" style="height: 40px; vertical-align: middle; margin-right: 12px;"> TMR<span>-Forest</span></a>
 
     <nav id="menu">
-      <a href="#about">เกี่ยวกับโครงการ</a> 
+      <a href="#about">เกี่ยวกับโครงการ</a>
       <a href="#database">ฐานข้อมูล</a>
+      <a href="#mapSection">แผนที่ต้นไม้</a>
       <a href="#survey">บันทึกการสำรวจ</a>
-      <a href="map.html">แผนที่ต้นไม้ในโรงเรียน</a>
       <a href="#dashboard">สรุปผล</a>
     </nav>
-    <button class="burger" id="burger" aria-label="เมนู">☰</button>
+    <button class="burger" id="burger" type="button" aria-label="เมนู" aria-expanded="false">☰</button>
   </div>
 </header>
 
@@ -83,11 +84,24 @@
       <option value="fair">ต้องเฝ้าระวัง</option>
       <option value="bad">ต้องดูแลด่วน</option>
     </select>
-    <button class="btn sm" id="btnReset">ล้างตัวกรอง</button>
+    <button class="btn sm" id="btnReset" type="button">ล้างตัวกรอง</button>
   </div>
 
   <p class="result-info" id="resultInfo"></p>
   <div class="tree-grid" id="treeGrid"></div>
+</section>
+
+<!-- MAP (ดูอย่างเดียว) -->
+<section id="mapSection" class="section">
+  <h2 class="head">แผนที่ต้นไม้ในโรงเรียน</h2>
+  <p class="sub">กดที่หมุดเพื่อดูข้อมูลต้นไม้ • ตัวกรองในฐานข้อมูลด้านบนใช้กับแผนที่ด้วย</p>
+  <div class="tmr-map-legend">
+    <span><i style="background:#2e8b57"></i>สมบูรณ์ดี</span>
+    <span><i style="background:#e0a020"></i>ต้องเฝ้าระวัง</span>
+    <span><i style="background:#d9534f"></i>ต้องดูแลด่วน</span>
+  </div>
+  <div class="tmr-map-box"><div id="treeMap"></div></div>
+  <p class="tmr-map-info" id="mapInfo">กำลังโหลดข้อมูล...</p>
 </section>
 
 <!-- SURVEY -->
@@ -108,7 +122,7 @@
           <option>ไม้ผล</option><option>ไม้พุ่ม</option>
         </select>
       </label>
-      <label>บริเวณที่พบ *<input type="text" name="zone" required placeholder="เช่น หน้าอาคาร 3, ข้างสนามบาส"></label>  
+      <label>บริเวณที่พบ *<input type="text" name="zone" required placeholder="เช่น หน้าอาคาร 3, ข้างสนามบาส"></label>
     </div>
     <div class="row">
       <label>ความสูงโดยประมาณ (เมตร) *<input type="number" name="height" step="0.1" min="0.1" required></label>
@@ -125,26 +139,42 @@
       </label>
       <label>ผู้สำรวจ *<input name="surveyor" required placeholder="ชื่อ-สกุล / ชั้น ม."></label>
     </div>
-    
+
+    <!-- ปักหมุดตำแหน่งต้นไม้ (แบบ Grab) -->
+    <div class="pick-box">
+      <span class="pick-label">📍 ตำแหน่งต้นไม้ * <small>เลื่อนแผนที่ให้หมุดตรงต้นไม้ หรือแตะบนแผนที่</small></span>
+      <div class="pick-wrap">
+        <div id="pickMap"></div>
+        <div class="pick-pin" id="pickPin"><div class="pin-body"></div><div class="pin-shadow"></div></div>
+      </div>
+      <div class="pick-status" id="pickStatus">ยังไม่ได้ปักหมุด: เลื่อนแผนที่ หรือกด “ใช้ตำแหน่งของฉัน”</div>
+      <div class="pick-bar">
+        <button type="button" id="btnPickGps">📡 ใช้ตำแหน่งของฉัน</button>
+        <button type="button" id="btnPickClear" class="ghost">ล้างหมุด</button>
+      </div>
+      <input type="hidden" name="lat">
+      <input type="hidden" name="lng">
+    </div>
+
     <label>บันทึกเพิ่มเติม
       <textarea name="note" rows="3" placeholder="เช่น มีรังนก มีเถาวัลย์พัน กิ่งยื่นทับสายไฟ"></textarea>
     </label>
 
     <label class="upload-label">รูปภาพต้นไม้
-  <div class="image-upload-box" id="uploadBox">
-    <p>📸 คลิกที่นี่เพื่อเลือกรูปภาพ</p>
-    <small>รองรับ JPG / PNG — ระบบจะย่อขนาดให้อัตโนมัติ</small>
-  </div>
-</label>
-<input type="file" id="fileInput" name="treeImages" accept="image/*" multiple hidden>
-<div class="preview-container" id="previewContainer"></div>
-    
+      <div class="image-upload-box" id="uploadBox">
+        <p>📸 คลิกที่นี่เพื่อเลือกรูปภาพ</p>
+        <small>รองรับ JPG / PNG — ระบบจะย่อขนาดให้อัตโนมัติ</small>
+      </div>
+    </label>
+    <input type="file" id="fileInput" name="treeImages" accept="image/*" hidden>
+    <div class="preview-container" id="previewContainer"></div>
+
     <div class="calc" id="calcBox">
       <div><span>DBH (เส้นผ่านศูนย์กลาง)</span><b id="cDbh">– ซม.</b></div>
       <div><span>มวลชีวภาพประมาณ</span><b id="cBio">– กก.</b></div>
       <div><span>CO₂ ที่กักเก็บ</span><b id="cCo2">– กก.</b></div>
     </div>
-    
+
     <div class="form-btn">
       <button type="submit" class="btn">💾 บันทึกข้อมูลต้นไม้</button>
       <button type="reset" class="btn ghost">ล้างฟอร์ม</button>
@@ -164,7 +194,7 @@
     <div class="panel">
       <h3>สัดส่วนสุขภาพต้นไม้</h3>
       <div class="chart" id="chartHealth"></div>
-      <button class="btn sm" id="btnExport">⬇ ส่งออกข้อมูล CSV</button>
+      <button class="btn sm" id="btnExport" type="button">⬇ ส่งออกข้อมูล CSV</button>
     </div>
   </div>
 </section>
@@ -172,7 +202,7 @@
 <!-- MODAL -->
 <div class="modal" id="modal">
   <div class="modal-box">
-    <button class="close" id="modalClose">✕</button>
+    <button class="close" id="modalClose" type="button">✕</button>
     <div id="modalBody"></div>
   </div>
 </div>
@@ -183,10 +213,7 @@
   <p class="small">แนวคิดต้นแบบจากโครงการ Chula Urban Forest (จุฬา-ป่า-เมือง)</p>
 </footer>
 
-<!-- 🚀 อัปเดตบรรทัดนี้เพื่อบังคับให้บราวเซอร์ดึงโค้ดดักจับฟอร์มชุดใหม่มาทำงานทันที -->
-<!-- ❌ ของเก่า: <script src="script.js?v=update1"></script> -->
-<!--  เปลี่ยนเป็นโค้ดชุดใหม่แบบนี้เพื่อบังคับล้างแคชบราวเซอร์ข้ามโลก: -->
-<script src="script.js?v=finalForceUpdate1"></script>
-
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="script.js?v=map1"></script>
 </body>
 </html>
