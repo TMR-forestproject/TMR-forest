@@ -10,9 +10,9 @@ const SHEETDB_URL = "https://sheetdb.io/api/v1/m7x855pegxfiw";
 const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbz5irdzKMOYK4SjyGn6E-M__t-xAKypStF-FbsTo5R7QpFDaDOr7D3qF6ybTXMjzn-2/exec";
 
 const MAP_CENTER = [99.64147, 13.960325]; // [ลองจิจูด, ละติจูด] กลางโรงเรียน *** ตรวจให้ตรงพิกัดจริง ***
-const MAP_START_ZOOM = 17.5;
-const MAP_MIN_ZOOM = 17.3;
-const MAP_MAX_ZOOM = 21;
+const MAP_START_ZOOM = 16;
+const MAP_MIN_ZOOM = 10;
+const MAP_MAX_ZOOM = 17.5;
 const LAT_COL = "ละติจูด";   // ชื่อหัวคอลัมน์ใน Google Sheet (ต้องตรงทุกตัวอักษร)
 const LNG_COL = "ลองจิจูด";
 const PIN_COLORS = { good: "#2e8b57", fair: "#e0a020", bad: "#d9534f" };
