@@ -11,7 +11,7 @@ const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbz5irdzKMOYK4Sj
 
 const MAP_CENTER = [99.64147, 13.960325]; // [ลองจิจูด, ละติจูด] กลางโรงเรียน *** ตรวจให้ตรงพิกัดจริง ***
 const MAP_START_ZOOM = 16;
-const MAP_MIN_ZOOM = 10;
+const MAP_MIN_ZOOM = 1;
 const MAP_MAX_ZOOM = 17.5;
 const LAT_COL = "ละติจูด";   // ชื่อหัวคอลัมน์ใน Google Sheet (ต้องตรงทุกตัวอักษร)
 const LNG_COL = "ลองจิจูด";
