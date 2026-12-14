@@ -1,18 +1,18 @@
 function driveImg(s, size = 800) {
   const m = String(s || "").match(/drive\.google\.com\/[^\s]*?([-\w]{25,})/);
-  return m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w${size}` : "";
+  return m ? `https://google.com{m[1]}&sz=w${size}` : "";
 }
 
 // =========================================================
 // ⚙️ ตั้งค่า
 // =========================================================
 const SHEETDB_URL = "https://sheetdb.io/api/v1/m7x855pegxfiw";
-const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbz5irdzKMOYK4SjyGn6E-M__t-xAKypStF-FbsTo5R7QpFDaDOr7D3qF6ybTXMjzn-2/exec";
+const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx5ClqNXVcOa3QWONcO-OLp6wWSiYorfIIE5FQ1NV6MKL3OUumfjPDslNH1JR-wuZI/exec";
 
-const MAP_CENTER = [99.64147, 13.960325]; // [ลองจิจูด, ละติจูด] กลางโรงเรียน *** ตรวจให้ตรงพิกัดจริง ***
+const MAP_CENTER = [99.64147, 13.960325]; // [ลองจิจูด, ละติจูด] กลางโรงเรียน
 const MAP_START_ZOOM = 16;
 const MAP_MIN_ZOOM = 1;
-const MAP_MAX_ZOOM = 17.5;
+const MAP_MAX_ZOOM = 20;
 const LAT_COL = "ละติจูด";   // ชื่อหัวคอลัมน์ใน Google Sheet (ต้องตรงทุกตัวอักษร)
 const LNG_COL = "ลองจิจูด";
 const PIN_COLORS = { good: "#2e8b57", fair: "#e0a020", bad: "#d9534f" };
@@ -177,7 +177,7 @@ function openModal(code){
     ${hasPos(t) ? `
     <div class="map-actions">
       <button type="button" class="map-btn" onclick="showOnMap('${t.code}')">📍 ดูบนแผนที่</button>
-      <a class="map-btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}">🧭 นำทาง</a>
+      <a class="map-btn" target="_blank" rel="noopener" href="https://google.com{t.lat},${t.lng}">🧭 นำทาง</a>
     </div>` : ""}`;
   document.getElementById("modal").classList.add("show");
 }
@@ -198,7 +198,6 @@ function renderDash(){
     return `<div class="bar-row"><div style="display:flex;justify-content:space-between"><span>${HEALTH_TH[h]}</span><b>${n} ต้น (${pct.toFixed(0)}%)</b></div>
     <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${PIN_COLORS[h]}"></div></div></div>`; }).join("");
 }
-
 // =========================================================
 // 🧮 ส่วนที่ 2: คำนวณเรียลไทม์ และพรีวิวรูปภาพ
 // =========================================================
@@ -221,7 +220,6 @@ if (form) {
       document.getElementById("cCo2").textContent = co2(g,h).toFixed(1)+" กก.";
     } else resetCalc();
   });
-  // กด "ล้างฟอร์ม" หรือบันทึกสำเร็จ → ล้างรูป ค่าคำนวณ และหมุด
   form.addEventListener("reset", ()=> setTimeout(()=>{
     clearSelectedImage(); resetCalc(); clearPicked();
   }, 0));
@@ -372,22 +370,22 @@ if (document.getElementById("btnReset")) {
     renderTrees(); renderMap();
   };
 }
-
 // =========================================================
-// 🗺️ ส่วนที่ 4: แผนที่ต้นไม้ (ดูอย่างเดียว) + ปักหมุดในแบบบันทึก
+// 🗺️ ส่วนที่ 4: แผนที่ต้นไม้ (แยกไอคอนตามประเภท) + ปักหมุดในแบบบันทึก
 // =========================================================
 const isTouch = window.matchMedia("(pointer: coarse)").matches;
 let mainMap = null, pickMap = null, mainReady = false, pickReady = false;
 let mapFitted = false, urlTreeDone = false;
+let mainMarkers = [];
 
 function mapStyle(){
   return {
     version: 8,
     sources: {
       sat: { type: "raster", tileSize: 256, maxzoom: 17, attribution: "Imagery © Esri",
-        tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"] },
+        tiles: ["https://arcgisonline.com{z}/{y}/{x}"] },
       osm: { type: "raster", tileSize: 256, maxzoom: 19, attribution: "© OpenStreetMap",
-        tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"] }
+        tiles: ["https://openstreetmap.org{z}/{x}/{y}.png"] }
     },
     layers: [
       { id: "osm", type: "raster", source: "osm", layout: { visibility: "none" } },
@@ -396,7 +394,6 @@ function mapStyle(){
   };
 }
 
-// ปุ่มสลับ ดาวเทียม / แผนที่ถนน
 class LayerToggle {
   onAdd(map){
     this._c = document.createElement("div");
@@ -422,52 +419,80 @@ function treesGeo(list){
     features: list.filter(hasPos).map(t => ({
       type: "Feature",
       geometry: { type: "Point", coordinates: [t.lng, t.lat] },
-      properties: { code: t.code, health: t.health }
+      properties: { code: t.code, health: t.health, icon: t.icon }
     }))
   };
 }
 
 function addTreeLayer(map, small){
   map.addSource("trees", { type: "geojson", data: treesGeo([]) });
-  if (!small) map.addLayer({
-    id: "tree-selected", type: "circle", source: "trees",
-    filter: ["==", ["get", "code"], ""],
-    paint: {
-      "circle-radius": ["interpolate", ["linear"], ["zoom"], 17, 15, 21, 30],
-      "circle-color": "rgba(255,255,255,.35)",
-      "circle-stroke-color": "#fff", "circle-stroke-width": 3
-    }
-  });
   map.addLayer({
     id: "trees", type: "circle", source: "trees",
     paint: {
       "circle-color": ["match", ["get", "health"],
         "good", PIN_COLORS.good, "fair", PIN_COLORS.fair, "bad", PIN_COLORS.bad, "#777"],
-      "circle-radius": small ? ["interpolate", ["linear"], ["zoom"], 17, 4, 21, 9]
-                             : ["interpolate", ["linear"], ["zoom"], 17, 8, 21, 16],
-      "circle-stroke-width": small ? 1.5 : 2.5,
+      "circle-radius": small ? ["interpolate", ["linear"], ["zoom"], 17, 4, 21, 9] : 8,
+      "circle-stroke-width": 1.5,
       "circle-stroke-color": "#fff",
-      "circle-opacity": small ? 0.7 : 1
+      "circle-opacity": 0.7
     }
   });
 }
 
 function renderMap(){
   const pinned = trees.filter(hasPos);
-  if (mainReady) mainMap.getSource("trees").setData(treesGeo(getFilteredTrees()));
-  if (pickReady) pickMap.getSource("trees").setData(treesGeo(pinned));
+  const filteredPinned = getFilteredTrees().filter(hasPos);
+
+  if (mainReady) {
+    mainMarkers.forEach(m => m.remove());
+    mainMarkers = [];
+
+    filteredPinned.forEach(t => {
+      const el = document.createElement("div");
+      el.textContent = t.icon; // 🌳 🌸 🍎 🌿
+      el.style.cssText = `
+        width: 34px; height: 34px; border-radius: 50%;
+        background: #fff; border: 3px solid ${PIN_COLORS[t.health] || "#2e8b57"};
+        display: flex; align-items: center; justify-content: center;
+        font-size: 18px; cursor: pointer; box-shadow: 0 3px 8px rgba(0,0,0,0.35);
+      `;
+
+      const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 18 })
+        .setHTML(`<b>${t.icon} ${esc(t.name)}</b><br><small>${t.code} · ${esc(t.zone)}</small>`);
+
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        popup.remove();
+        if (document.fullscreenElement) document.exitFullscreen();
+        openModal(t.code);
+      });
+
+      if (!isTouch) {
+        el.addEventListener("mouseenter", () => popup.setLngLat([t.lng, t.lat]).addTo(mainMap));
+        el.addEventListener("mouseleave", () => popup.remove());
+      }
+
+      const marker = new maplibregl.Marker({ element: el })
+        .setLngLat([t.lng, t.lat])
+        .addTo(mainMap);
+      mainMarkers.push(marker);
+    });
+  }
+
+  if (pickReady && pickMap.getSource("trees")) {
+    pickMap.getSource("trees").setData(treesGeo(pinned));
+  }
 
   const info = document.getElementById("mapInfo");
   if (info && dataLoaded) info.textContent = `ปักหมุดแล้ว ${pinned.length} ต้น จากทั้งหมด ${trees.length} ต้น`;
 
-  // ครั้งแรก: ซูมให้เห็นหมุดทั้งหมด
   if (mainReady && !mapFitted && pinned.length){
     mapFitted = true;
     const b = new maplibregl.LngLatBounds();
     pinned.forEach(t => b.extend([t.lng, t.lat]));
     mainMap.fitBounds(b, { padding: 60, maxZoom: 18.5, duration: 0 });
   }
-  // เปิดต้นไม้จากลิงก์ เช่น ?tree=TMR-001 (ใช้ทำ QR Code)
+
   if (mainReady && dataLoaded && !urlTreeDone){
     urlTreeDone = true;
     const code = new URLSearchParams(location.search).get("tree");
@@ -480,11 +505,9 @@ function showOnMap(code){
   if (!t || !hasPos(t) || !mainReady) return;
   document.getElementById("modal").classList.remove("show");
   document.getElementById("mapSection").scrollIntoView({ behavior: "smooth" });
-  mainMap.setFilter("tree-selected", ["==", ["get", "code"], code]);
   mainMap.flyTo({ center: [t.lng, t.lat], zoom: 19.5, duration: 1200 });
 }
 
-/* ---------- แผนที่หลัก: ดูอย่างเดียว กดหมุด = เปิดข้อมูล ---------- */
 function initMainMap(){
   const el = document.getElementById("treeMap");
   if (!el || !window.maplibregl) return;
@@ -494,7 +517,7 @@ function initMainMap(){
     center: MAP_CENTER, zoom: MAP_START_ZOOM,
     minZoom: MAP_MIN_ZOOM, maxZoom: MAP_MAX_ZOOM,
     dragRotate: false, pitchWithRotate: false, fadeDuration: 0,
-    cooperativeGestures: isTouch,              // มือถือ: สองนิ้วเลื่อนแผนที่ นิ้วเดียวเลื่อนหน้าเว็บ
+    cooperativeGestures: isTouch,
     attributionControl: { compact: true },
     locale: {
       "CooperativeGesturesHandler.WindowsHelpText": "กด Ctrl ค้างไว้แล้วเลื่อนลูกกลิ้งเพื่อซูม",
@@ -510,34 +533,8 @@ function initMainMap(){
   mainMap.addControl(new LayerToggle(), "top-right");
   mainMap.addControl(new maplibregl.ScaleControl(), "bottom-left");
 
-  const hover = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 14 });
-
   mainMap.on("load", () => {
-    addTreeLayer(mainMap, false);
     mainReady = true;
-
-    // กดหมุด (ขยายพื้นที่กดบนมือถือให้กดง่าย)
-    mainMap.on("click", e => {
-      const r = isTouch ? 18 : 6, p = e.point;
-      const f = mainMap.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: ["trees"] })[0];
-      if (!f) return;
-      hover.remove();
-      const code = f.properties.code;
-      mainMap.setFilter("tree-selected", ["==", ["get", "code"], code]);
-      if (document.fullscreenElement) document.exitFullscreen();
-      openModal(code);
-    });
-
-    if (!isTouch){
-      mainMap.on("mouseenter", "trees", e => {
-        mainMap.getCanvas().style.cursor = "pointer";
-        const t = trees.find(x => x.code === e.features[0].properties.code);
-        if (t) hover.setLngLat(e.features[0].geometry.coordinates)
-          .setHTML(`<b>${t.icon} ${esc(t.name)}</b><br><small>${t.code} · ${esc(t.zone)}</small>`)
-          .addTo(mainMap);
-      });
-      mainMap.on("mouseleave", "trees", () => { mainMap.getCanvas().style.cursor = ""; hover.remove(); });
-    }
     renderMap();
   });
   new ResizeObserver(() => mainMap.resize()).observe(el);
@@ -589,7 +586,6 @@ function initPicker(){
     if (userMoving) { setPicked(pickMap.getCenter(), gpsNote); gpsNote = ""; }
     userMoving = false;
   });
-  // แตะบนแผนที่ = ย้ายหมุดไปจุดนั้น
   pickMap.on("click", e => pickMap.easeTo({ center: e.lngLat }, { fromUser: true }));
 
   document.getElementById("btnPickGps").onclick = () => {
