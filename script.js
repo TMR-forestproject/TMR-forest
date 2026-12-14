@@ -75,6 +75,7 @@ function loadTreeData() {
             health: healthKey,
             surveyor: item["ผู้สำรวจ *"] || "ไม่ระบุนาม",
             note: item["บันทึกเพิ่มเติม"] || "-",
+            photo: item["ลิงก์รูปภาพ"] || "",
             icon: ICONS[treeType] || "🌳",
             lat: validPos ? lat : NaN,
             lng: validPos ? lng : NaN
@@ -137,8 +138,8 @@ function renderTrees(){
     <article class="tree-card" data-code="${t.code}">
       <div class="tc-top">
         <span class="code">${t.code}</span>
-        ${driveImg(t.note,400)
-          ? `<img src="${driveImg(t.note,400)}" alt="" loading="lazy" onerror="this.remove()">`
+        ${driveImg(t.photo,400)
+          ? `<img src="${driveImg(t.photo,400)}" alt="" loading="lazy" onerror="this.remove()">`
           : t.icon}
       </div>
       <div class="tc-body">
@@ -157,8 +158,8 @@ function renderTrees(){
 function openModal(code){
   const t = trees.find(x=>x.code===code); if(!t) return;
   document.getElementById("modalBody").innerHTML = `
-    ${driveImg(t.note)
-      ? `<img class="modal-photo" src="${driveImg(t.note)}" alt="" onerror="this.remove()">`
+    ${driveImg(t.photo)
+      ? `<img class="modal-photo" src="${driveImg(t.photo)}" alt="" onerror="this.remove()">`
       : `<div style="font-size:3rem;text-align:center">${t.icon}</div>`}
     <h3 style="text-align:center">${esc(t.name)}</h3>
     <p style="text-align:center;font-style:italic;color:#889;margin-bottom:18px">${esc(t.sci)}</p>
