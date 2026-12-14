@@ -1,6 +1,6 @@
 function driveImg(s, size = 800) {
   const m = String(s || "").match(/drive\.google\.com\/[^\s]*?([-\w]{25,})/);
-  return m ? `https://google.com{m[1]}&sz=w${size}` : "";
+  return m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w${size}` : "";
 }
 
 // =========================================================
