@@ -177,7 +177,7 @@ function openModal(code){
     ${hasPos(t) ? `
     <div class="map-actions">
       <button type="button" class="map-btn" onclick="showOnMap('${t.code}')">📍 ดูบนแผนที่</button>
-      <a class="map-btn" target="_blank" rel="noopener" href="https://google.com{t.lat},${t.lng}">🧭 นำทาง</a>
+      <a class="map-btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}">🧭 นำทาง</a>
     </div>` : ""}`;
   document.getElementById("modal").classList.add("show");
 }
@@ -379,20 +379,22 @@ let mapFitted = false, urlTreeDone = false;
 let mainMarkers = [];
 
 function mapStyle(){
+  const satUrl = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+  const osmUrl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+
   return {
     version: 8,
     sources: {
-      sat: { type: "raster", tileSize: 256, maxzoom: 17, attribution: "Imagery © Esri",
-        tiles: ["https://arcgisonline.com{z}/{y}/{x}"] },
-      osm: { type: "raster", tileSize: 256, maxzoom: 19, attribution: "© OpenStreetMap",
-        tiles: ["https://openstreetmap.org{z}/{x}/{y}.png"] }
+      osm: { type: "raster", tileSize: 256, maxzoom: 19, attribution: "© OpenStreetMap", tiles: [osmUrl] },
+      sat: { type: "raster", tileSize: 256, maxzoom: 17, attribution: "Imagery © Esri", tiles: [satUrl] }
     },
     layers: [
-      { id: "osm", type: "raster", source: "osm", layout: { visibility: "none" } },
-      { id: "sat", type: "raster", source: "sat" }
+      { id: "osm", type: "raster", source: "osm" },
+      { id: "sat", type: "raster", source: "sat", layout: { visibility: "none" } }
     ]
   };
 }
+
 
 class LayerToggle {
   onAdd(map){
