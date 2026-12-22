@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TMR-Forest🌳 | สำรวจต้นไม้โรงเรียนท่าม่วงราษฎร์บำรุง</title>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a href="#" class="logo" style="display:flex;align-items:center;gap:10px">
+      <img src="TMR3.png" alt="โลโก้ TMR3" style="width:36px;height:36px;object-fit:contain">
+      <span>TMR-Forest</span>
+    </a>
+    <nav id="menu">
+      <a href="#about">เกี่ยวกับโครงการ</a>
+      <a href="#database">ฐานข้อมูล</a>
+      <a href="#mapSection">แผนที่ต้นไม้</a>
+      <a href="#survey">บันทึกการสำรวจ</a>
+      <a href="#dashboard">สรุปผล</a>
+      <a href="report.html">รายงานผล</a>
+      <a href="admin.html" style="color:#1b5e3f;font-weight:600">🔐 สำหรับรุกขกร</a>
+    </nav>
+    <button id="burger" class="burger" aria-label="เมนู" aria-expanded="false">☰</button>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="hero-text">
+    <span class="tag">นวัตกรรมของนักเรียนพิเศษวิทยาศาสตร์และคณิตศาสตร์ ชั้นมัธยมศึกษาปีที่ 4 • โรงเรียนท่าม่วงราษฎร์บำรุง</span>
+    <h1>สำรวจ • บันทึก • ดูแล<br>ต้นไม้ใหญ่ในโรงเรียนของเรา</h1>
+    <p class="lead">ระบบฐานข้อมูลต้นไม้ที่ให้นักเรียนเป็น "นักสำรวจ" เก็บข้อมูลพื้นฐานและพิกัดต้นไม้ เพื่อส่งต่อให้ทีมรุกขกรและผู้เชี่ยวชาญวิเคราะห์ชนิดพันธุ์ สุขภาพ และวางแผนดูแลรักษาอย่างยั่งยืน</p>
+    <div class="hero-btn">
+      <a href="#survey" class="btn">เริ่มสำรวจต้นไม้</a>
+      <a href="#database" class="btn ghost">ดูฐานข้อมูล</a>
+    </div>
+  </div>
+
+  <div class="stat-grid">
+    <div class="stat"><h3 id="stTotal">0</h3><p>ต้นไม้ที่สำรวจแล้ว</p></div>
+    <div class="stat"><h3 id="stSpecies">0</h3><p>ชนิดพันธุ์</p></div>
+    <div class="stat"><h3 id="stCarbon">0</h3><p>กก. CO₂ ที่กักเก็บ</p></div>
+    <div class="stat"><h3 id="stHealth">0%</h3><p>ต้นไม้สุขภาพดี</p></div>
+  </div>
+</section>
+
+<section id="about" class="section">
+  <h2 class="head">เกี่ยวกับโครงการ</h2>
+  <p class="sub">ทำไมโรงเรียนต้องมีฐานข้อมูลต้นไม้?</p>
+  <div class="cards">
+    <div class="card-i"><span>📋</span><h3>สำรวจอย่างเป็นระบบ</h3><p>บันทึกขนาด ความสูง และพิกัดของต้นไม้ทุกต้น ให้ข้อมูลไม่สูญหายเมื่อรุ่นพี่จบไป</p></div>
+    <div class="card-i"><span>🩺</span><h3>เฝ้าระวังความปลอดภัย</h3><p>ให้ทีมรุกขกรประเมินสุขภาพต้นไม้ ตรวจกิ่งแห้ง โพรง เอียง เพื่อแจ้งซ่อมบำรุงก่อนเกิดอันตราย</p></div>
+    <div class="card-i"><span>🌏</span><h3>คำนวณคาร์บอน</h3><p>ประมาณมวลชีวภาพและปริมาณ CO₂ ที่ต้นไม้กักเก็บ ใช้ต่อยอดโครงการโรงเรียนคาร์บอนต่ำ</p></div>
+    <div class="card-i"><span>💚</span><h3>เรียนรู้และผูกพัน</h3><p>นักเรียนได้รู้จักชื่อพันธุ์ไม้รอบตัว เกิดความรักและหวงแหนพื้นที่สีเขียวของโรงเรียน</p></div>
+  </div>
+</section>
+
+<section id="database" class="section alt">
+  <h2 class="head">ฐานข้อมูลต้นไม้</h2>
+  <p class="sub">ค้นหาและกรองข้อมูลต้นไม้ในโรงเรียน</p>
+
+  <div class="filters">
+    <input type="text" id="searchBox" placeholder="🔍 ค้นหาชื่อต้นไม้, ชื่อวิทย์, รหัส หรือบริเวณ...">
+    <select id="filterType">
+      <option value="">— ทุกประเภท —</option>
+      <option value="ไม้ยืนต้น">ไม้ยืนต้น</option>
+      <option value="ไม้ดอก">ไม้ดอก</option>
+      <option value="ไม้ผล">ไม้ผล</option>
+      <option value="ไม้พุ่ม">ไม้พุ่ม</option>
+      <option value="รอระบุประเภท">รอระบุประเภท</option>
+    </select>
+    <select id="filterHealth">
+      <option value="">— ทุกสุขภาพ —</option>
+      <option value="good">สมบูรณ์ดี</option>
+      <option value="fair">ต้องเฝ้าระวัง</option>
+      <option value="bad">ต้องดูแลด่วน</option>
+      <option value="pending">รอทีมรุกขกรประเมิน</option>
+    </select>
+    <button type="button" id="btnReset" class="btn sm">ล้างตัวกรอง</button>
+  </div>
+
+  <p id="resultInfo" class="result-info">กำลังโหลดข้อมูล...</p>
+  <div id="treeGrid" class="tree-grid"></div>
+</section>
+
+<section id="mapSection" class="section">
+  <h2 class="head">แผนที่ต้นไม้ในโรงเรียน</h2>
+  <p class="sub">กดที่หมุดเพื่อดูข้อมูลต้นไม้ • ตัวกรองในฐานข้อมูลด้านบนใช้กับแผนที่ด้วย</p>
+
+  <div class="tmr-map-legend">
+    <span><i style="background:#2e8b57"></i>สมบูรณ์ดี</span>
+    <span><i style="background:#e0a020"></i>ต้องเฝ้าระวัง</span>
+    <span><i style="background:#d9534f"></i>ต้องดูแลด่วน</span>
+    <span><i style="background:#6c757d"></i>รอทีมรุกขกรตรวจสอบ</span>
+  </div>
+
+  <div class="tmr-map-box">
+    <div id="treeMap"></div>
+  </div>
+  <p id="mapInfo" class="tmr-map-info">กำลังโหลดข้อมูล...</p>
+</section>
+
+<section id="survey" class="section alt">
+  <h2 class="head">แบบบันทึกการสำรวจ (สำหรับนักสำรวจทั่วไป)</h2>
+  <p class="sub">กรอกข้อมูลพื้นฐานที่สังเกตและวัดได้หน้างาน ส่วนข้อมูลวิชาการและสุขภาพจะส่งต่อให้ทีมรุกขกรตรวจสอบ</p>
+
+  <form id="treeForm" class="form">
+    <div class="row">
+      <label>
+        ชื่อต้นไม้ (ไทย) *
+        <input type="text" name="name" id="treeNameInput" placeholder="เช่น จามจุรี, หางนกยูงฝรั่ง" required>
+        <div style="margin-top:6px;font-weight:400;font-size:.82rem;color:#556">
+          <input type="checkbox" id="unknownNameChk" style="width:auto;margin-right:6px" onchange="document.getElementById('treeNameInput').disabled=this.checked; if(this.checked) document.getElementById('treeNameInput').value='ไม่ทราบชื่อ'; else document.getElementById('treeNameInput').value='';">
+          ไม่ทราบชื่อต้นไม้ (ให้ทีมรุกขกรระบุภายหลัง)
+        </div>
+      </label>
+      <label>บริเวณที่พบ *
+        <input type="text" name="zone" placeholder="เช่น หน้าอาคาร 3, ข้างสนามบาส" required>
+      </label>
+    </div>
+
+    <div class="row">
+      <label>ความสูงโดยประมาณ (เมตร) *
+        <input type="number" name="height" step="0.1" min="0.5" placeholder="เช่น 8.5" required>
+      </label>
+      <label>เส้นรอบวงลำต้นที่ 1.30 ม. (ซม.) *
+        <input type="number" name="girth" step="0.1" min="1" placeholder="เช่น 120" required>
+      </label>
+    </div>
+
+    <label>ผู้สำรวจ (ชื่อ-นามสกุล / ชั้น) *
+      <input type="text" name="surveyor" placeholder="เช่น ด.ช.รักเรียน ใจดี ม.4/1" required>
+    </label>
+
+    <div class="pick-box">
+      <span class="pick-label">📍 ตำแหน่งต้นไม้ * <small>เลื่อนแผนที่ให้หมุดตรงต้นไม้ หรือแตะบนแผนที่</small></span>
+      <div class="pick-wrap">
+        <div id="pickMap"></div>
+        <div id="pickPin" class="pick-pin"><div class="pin-body"></div><div class="pin-shadow"></div></div>
+      </div>
+      <div id="pickStatus" class="pick-status">ยังไม่ได้ปักหมุด: เลื่อนแผนที่ หรือกด “ใช้ตำแหน่งของฉัน”</div>
+      <div class="pick-bar">
+        <button type="button" id="btnPickGps">📡 ใช้ตำแหน่งของฉัน</button>
+        <button type="button" id="btnPickClear" class="ghost">ล้างหมุด</button>
+      </div>
+      <input type="hidden" name="lat">
+      <input type="hidden" name="lng">
+    </div>
+
+    <label class="upload-label">รูปภาพต้นไม้ (ถ่ายให้เห็นทรงพุ่มหรือใบ/ลำต้นชัดเจน) *
+      <div id="uploadBox" class="image-upload-box">
+        <p>📸 คลิกที่นี่เพื่อเลือกรูปภาพ</p>
+        <small>รองรับ JPG / PNG — ระบบจะย่อขนาดให้อัตโนมัติ</small>
+      </div>
+      <input type="file" id="fileInput" accept="image/*" style="display:none">
+      <div id="previewContainer" class="preview-container"></div>
+    </label>
+
+    <div class="calc">
+      <div><span>DBH (เส้นผ่านศูนย์กลาง)</span><b id="cDbh">– ซม.</b></div>
+      <div><span>มวลชีวภาพประมาณ</span><b id="cBio">– กก.</b></div>
+      <div><span>CO₂ ที่กักเก็บ</span><b id="cCo2">– กก.</b></div>
+    </div>
+
+    <div class="form-btn">
+      <button type="submit" class="btn">💾 ส่งข้อมูลการสำรวจ</button>
+      <button type="reset" class="btn ghost">ล้างฟอร์ม</button>
+    </div>
+  </form>
+</section>
+
+<section id="dashboard" class="section">
+  <h2 class="head">สรุปผลการสำรวจ</h2>
+  <p class="sub">ข้อมูลอัปเดตอัตโนมัติทุกครั้งที่มีการบันทึก</p>
+
+  <div class="dash">
+    <div class="panel">
+      <h3>จำนวนต้นไม้แยกตามบริเวณ</h3>
+      <div id="chartZone"></div>
+    </div>
+    <div class="panel">
+      <h3>สัดส่วนสุขภาพต้นไม้</h3>
+      <div id="chartHealth"></div>
+    </div>
+  </div>
+
+  <div style="text-align:center;margin-top:28px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+    <a href="report.html" class="btn sm" style="background:var(--green2)">📄 ดูรายงานสรุปฉบับเต็ม (PDF)</a>
+    <button type="button" id="btnExport" class="btn sm">⬇ ส่งออกข้อมูล CSV</button>
+  </div>
+</section>
+
+<div id="modal" class="modal">
+  <div class="modal-box">
+    <button type="button" id="modalClose" class="close">✕</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<footer>
+  <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px">
+    <img src="TMR3.png" alt="โลโก้ TMR3" style="width:32px;height:32px;object-fit:contain">
+    <strong style="font-size:1.1rem">TMR-Forest</strong>
+  </div>
+  <p>โครงงานนวัตกรรม โรงเรียนท่าม่วงราษฎร์บำรุง จังหวัดกาญจนบุรี</p>
+  <p class="small">แนวคิดต้นแบบจากโครงการ Chula Urban Forest (จุฬา-ป่า-เมือง)</p>
+</footer>
+
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
