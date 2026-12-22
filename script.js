@@ -1,21 +1,18 @@
 function driveImg(s, size = 800) {
-  const m = String(s || "").match(/drive\.google\.com\/[^\s]*?([-\w]{25,})/);
-  return m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w${size}` : "";
+  const m = String(s || "").match(/[-\w]{25,}/);
+  return m ? `https://lh3.googleusercontent.com/d/${m[0]}=w${size}` : "";
 }
 
 // =========================================================
-// ⚙️ ตั้งค่า
+// ⚙️ ตั้งค่า (ใช้ Web App URL ตัวเดิมของคุณ)
 // =========================================================
-const SHEETDB_URL = "https://sheetdb.io/api/v1/m7x855pegxfiw";
 const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx5ClqNXVcOa3QWONcO-OLp6wWSiYorfIIE5FQ1NV6MKL3OUumfjPDslNH1JR-wuZI/exec";
 
-const MAP_CENTER = [99.64147, 13.960325]; // [ลองจิจูด, ละติจูด] กลางโรงเรียน
+const MAP_CENTER = [99.64147, 13.960325];
 const MAP_START_ZOOM = 16;
 const MAP_MIN_ZOOM = 1;
 const MAP_MAX_ZOOM = 20;
-const LAT_COL = "ละติจูด";   // ชื่อหัวคอลัมน์ใน Google Sheet (ต้องตรงทุกตัวอักษร)
-const LNG_COL = "ลองจิจูด";
-const PIN_COLORS = { good: "#2e8b57", fair: "#e0a020", bad: "#d9534f" };
+const PIN_COLORS = { good: "#2e8b57", fair: "#e0a020", bad: "#d9534f", pending: "#6c757d" };
 
 let trees = [];
 let dataLoaded = false;
@@ -24,9 +21,8 @@ let dataLoaded = false;
 const dbh  = g => g / Math.PI;
 const bio  = (g,h) => 0.0509 * 0.6 * Math.pow(dbh(g),2) * h;
 const co2  = (g,h) => bio(g,h) * 0.47 * 3.67;
-const HEALTH_TH = {good:"สมบูรณ์ดี", fair:"ต้องเฝ้าระวัง", bad:"ต้องดูแลด่วน"};
-const HEALTH_EN = {"สมบูรณ์ดี":"good", "ต้องเฝ้าระวัง":"fair", "ต้องดูแลด่วน":"bad"};
-const ICONS = {"ไม้ยืนต้น":"🌳","ไม้ดอก":"🌸","ไม้ผล":"🍎","ไม้พุ่ม":"🌿"};
+const HEALTH_TH = {good:"สมบูรณ์ดี", fair:"ต้องเฝ้าระวัง", bad:"ต้องดูแลด่วน", pending:"รอทีมรุกขกรประเมิน"};
+const ICONS = {"ไม้ยืนต้น":"🌳","ไม้ดอก":"🌸","ไม้ผล":"🍎","ไม้พุ่ม":"🌿","รอระบุประเภท":"🌱"};
 
 const hasPos = t => Number.isFinite(t.lat) && Number.isFinite(t.lng);
 const toNum = v => {
@@ -43,51 +39,53 @@ function refresh() {
   renderMap();
 }
 
-/* ===== 🔄 โหลดข้อมูลจาก Google Sheets ===== */
+/* ===== 🔄 โหลดข้อมูลจาก Google Apps Script ===== */
 function loadTreeData() {
-  fetch(SHEETDB_URL, { cache: "no-store" })
-    .then(response => {
-      if (!response.ok) throw new Error("ดึงข้อมูลจาก API ไม่สำเร็จ");
-      return response.json();
-    })
-    .then(data => {
-      if (Array.isArray(data)) {
-        trees = data.map((item, index) => {
-          let healthKey = "good";
-          const hValue = item["สุขภาพต้นไม้ *"] || "";
-          if (hValue.includes("เฝ้าระวัง")) healthKey = "fair";
-          if (hValue.includes("ด่วน") || hValue.includes("ผุ")) healthKey = "bad";
+  fetch(GAS_WEB_APP_URL)
+    .then(res => res.json())
+    .then(res => {
+      if (res.status === "success" && Array.isArray(res.data)) {
+        trees = res.data.map((item, index) => {
+          const isVerified = item.status === "Verified";
+          let healthKey = "pending";
+          if (isVerified) {
+            healthKey = "good";
+            const hValue = item.treeHealth || "";
+            if (hValue.includes("เฝ้าระวัง")) healthKey = "fair";
+            if (hValue.includes("ด่วน") || hValue.includes("ผุ")) healthKey = "bad";
+          }
 
-          const treeType = item["ประเภท *"] || "ไม้ยืนต้น";
-          const treeName = item["ชื่อต้นไม้(ไทย) *"] || "ไม่ระบุชื่อ";
-          const lat = toNum(item[LAT_COL]);
-          const lng = toNum(item[LNG_COL]);
+          const treeType = item.treeType || "รอระบุประเภท";
+          const lat = toNum(item.latitude);
+          const lng = toNum(item.longitude);
           const validPos = Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
 
           return {
+            rowNumber: item.rowNumber,
             code: `TMR-${String(index + 1).padStart(3, "0")}`,
-            name: treeName,
-            sci: item["ชื่อวิทยาศาสตร์"] || "-",
+            name: item.treeName || "ไม่ทราบชื่อ",
+            sci: item.scienceName || (isVerified ? "-" : "รอผู้เชี่ยวชาญระบุ"),
             type: treeType,
-            zone: item["บริเวณที่พบ *"] || "ไม่ระบุบริเวณ",
-            height: parseFloat(item["ความสูงโดยประมาณ (เมตร) *"] || 0),
-            girth: parseFloat(item["เส้นรอบวงลำต้นที่ 1.30 ม. (ซม.) *"]) || 0,
+            zone: item.locationFound || "ไม่ระบุบริเวณ",
+            height: parseFloat(item.approxHeight || 0),
+            girth: parseFloat(item.girthSize || 0),
             health: healthKey,
-            surveyor: item["ผู้สำรวจ *"] || "ไม่ระบุนาม",
-            note: item["บันทึกเพิ่มเติม"] || "-",
-            photo: item["ลิงก์รูปภาพ"] || "",
-            icon: ICONS[treeType] || "🌳",
+            surveyor: item.coordinator || "ไม่ระบุนาม",
+            note: item.note || "-",
+            photo: item.rawImageUrl || item.imageUrl || "",
+            status: item.status || "Pending",
+            verifiedBy: item.verifiedBy || "",
+            icon: ICONS[treeType] || "🌱",
             lat: validPos ? lat : NaN,
             lng: validPos ? lng : NaN
           };
         });
         dataLoaded = true;
-        console.log("🔄 ซิงค์ข้อมูลสำเร็จ จำนวน:", trees.length);
         refresh();
       }
     })
     .catch(error => {
-      console.error("เกิดข้อผิดพลาดในการโหลดข้อมูล:", error);
+      console.error("โหลดข้อมูลไม่สำเร็จ:", error);
       const info = document.getElementById("mapInfo");
       if (info) info.textContent = "⚠️ โหลดข้อมูลไม่สำเร็จ ลองรีเฟรชหน้าเว็บ";
     });
@@ -96,16 +94,17 @@ function loadTreeData() {
 /* ===== สถิติ Hero ===== */
 function renderStats(){
   const total = trees.length;
-  const species = new Set(trees.map(t=>t.name)).size;
+  const species = new Set(trees.filter(t=>t.name!=="ไม่ทราบชื่อ").map(t=>t.name)).size;
   const carbon = trees.reduce((s,t)=>s+co2(t.girth,t.height),0);
-  const good = trees.filter(t=>t.health==="good").length;
+  const verifiedTrees = trees.filter(t=>t.status==="Verified");
+  const good = verifiedTrees.filter(t=>t.health==="good").length;
 
   animate(document.getElementById("stTotal"), total);
   animate(document.getElementById("stSpecies"), species);
   animate(document.getElementById("stCarbon"), Math.round(carbon));
 
   const healthEl = document.getElementById("stHealth");
-  if(healthEl) healthEl.textContent = (total ? Math.round(good/total*100) : 0) + "%";
+  if(healthEl) healthEl.textContent = (verifiedTrees.length ? Math.round(good/verifiedTrees.length*100) : 0) + "%";
 }
 
 function animate(el,target){
@@ -116,7 +115,7 @@ function animate(el,target){
   el._timer=setInterval(()=>{ n+=step; if(n>=target){n=target;clearInterval(el._timer);} el.textContent=n.toLocaleString();},30);
 }
 
-/* ===== ตัวกรอง (ใช้ร่วมกันทั้งการ์ดและแผนที่) ===== */
+/* ===== ตัวกรอง ===== */
 function getFilteredTrees(){
   const q  = (document.getElementById("searchBox")?.value || "").trim().toLowerCase();
   const ty = document.getElementById("filterType")?.value || "";
@@ -138,6 +137,7 @@ function renderTrees(){
     <article class="tree-card" data-code="${t.code}">
       <div class="tc-top">
         <span class="code">${t.code}</span>
+        ${t.status !== "Verified" ? `<span style="position:absolute;top:10px;right:10px;background:#e0a020;color:#fff;font-size:.7rem;padding:3px 8px;border-radius:12px;z-index:2">⏳ รอตรวจสอบ</span>` : ""}
         ${driveImg(t.photo,400)
           ? `<img src="${driveImg(t.photo,400)}" alt="" loading="lazy" onerror="this.remove()">`
           : t.icon}
@@ -147,7 +147,7 @@ function renderTrees(){
         <p class="sci">${esc(t.sci)}</p>
         <div class="meta"><span>📍 ${esc(t.zone)}</span><span>↕ ${t.height} ม.</span></div>
         <div class="meta"><span>🌲 ${esc(t.type)}</span><span>⌀ ${dbh(t.girth).toFixed(1)} ซม.</span></div>
-        <span class="badge ${t.health}">${HEALTH_TH[t.health]}</span>
+        <span class="badge ${t.health}" style="${t.health==='pending'?'background:#6c757d':''}">${HEALTH_TH[t.health]}</span>
       </div>
     </article>`).join("") : `<p style="grid-column:1/-1;text-align:center;color:#889;padding:40px 0">😢 ไม่พบข้อมูล</p>`;
 
@@ -162,7 +162,12 @@ function openModal(code){
       ? `<img class="modal-photo" src="${driveImg(t.photo)}" alt="" onerror="this.remove()">`
       : `<div style="font-size:3rem;text-align:center">${t.icon}</div>`}
     <h3 style="text-align:center">${esc(t.name)}</h3>
-    <p style="text-align:center;font-style:italic;color:#889;margin-bottom:18px">${esc(t.sci)}</p>
+    <p style="text-align:center;font-style:italic;color:#889;margin-bottom:14px">${esc(t.sci)}</p>
+    <div style="text-align:center;margin-bottom:14px">
+      ${t.status === "Verified" 
+        ? `<span style="background:#e8f5e9;color:#1b5e20;padding:4px 12px;border-radius:20px;font-size:.82rem;font-weight:600">✅ ยืนยันข้อมูลโดย: ${esc(t.verifiedBy || "ทีมรุกขกร")}</span>`
+        : `<span style="background:#fff3cd;color:#856404;padding:4px 12px;border-radius:20px;font-size:.82rem;font-weight:600">⏳ อยู่ระหว่างรอทีมรุกขกรตรวจสอบข้อมูลเชิงลึก</span>`}
+    </div>
     <div class="info-line"><span>รหัสต้นไม้</span><b>${t.code}</b></div>
     <div class="info-line"><span>ประเภท</span><b>${esc(t.type)}</b></div>
     <div class="info-line"><span>บริเวณ</span><b>${esc(t.zone)}</b></div>
@@ -170,15 +175,14 @@ function openModal(code){
     <div class="info-line"><span>เส้นรอบวง</span><b>${t.girth} ซม.</b></div>
     <div class="info-line"><span>DBH</span><b>${dbh(t.girth).toFixed(1)} ซม.</b></div>
     <div class="info-line"><span>CO₂ ที่กักเก็บ</span><b>${co2(t.girth,t.height).toFixed(1)} กก.</b></div>
-    <div class="info-line"><span>สุขภาพ</span><b class="badge ${t.health}" style="margin:0">${HEALTH_TH[t.health]}</b></div>
+    <div class="info-line"><span>สุขภาพ</span><b class="badge ${t.health}" style="margin:0;${t.health==='pending'?'background:#6c757d':''}">${HEALTH_TH[t.health]}</b></div>
     <div class="info-line"><span>ผู้สำรวจ</span><b>${esc(t.surveyor)}</b></div>
     <div class="info-line"><span>พิกัด</span><b>${hasPos(t) ? `${t.lat.toFixed(6)}, ${t.lng.toFixed(6)}` : "ยังไม่ได้ปักหมุด"}</b></div>
-    <p style="margin-top:14px;font-size:.88rem;color:#556">📝 ${esc(t.note)}</p>
-    ${hasPos(t) ? `
+    <p style="margin-top:14px;font-size:.88rem;color:#556">📝 <b>บันทึกจากผู้เชี่ยวชาญ:</b> ${esc(t.note)}</p>
     <div class="map-actions">
-      <button type="button" class="map-btn" onclick="showOnMap('${t.code}')">📍 ดูบนแผนที่</button>
-      <a class="map-btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}">🧭 นำทาง</a>
-    </div>` : ""}`;
+      <a class="map-btn" style="background:#1b5e3f" href="report.html?tree=${t.code}" target="_blank">📄 ใบรายงาน (PDF)</a>
+      ${hasPos(t) ? `<button type="button" class="map-btn" onclick="showOnMap('${t.code}')">📍 ดูบนแผนที่</button>` : ""}
+    </div>`;
   document.getElementById("modal").classList.add("show");
 }
 document.getElementById("modalClose").onclick = ()=> document.getElementById("modal").classList.remove("show");
@@ -193,11 +197,12 @@ function renderDash(){
     <div class="bar-row"><div style="display:flex;justify-content:space-between"><span>${esc(z)}</span><b>${n} ต้น</b></div>
     <div class="bar-track"><div class="bar-fill" style="width:${n/max*100}%"></div></div></div>`).join("");
 
-  document.getElementById("chartHealth").innerHTML = ["good","fair","bad"].map(h=>{
+  document.getElementById("chartHealth").innerHTML = ["good","fair","bad","pending"].map(h=>{
     const n = trees.filter(t=>t.health===h).length; const pct = trees.length ? (n/trees.length*100) : 0;
     return `<div class="bar-row"><div style="display:flex;justify-content:space-between"><span>${HEALTH_TH[h]}</span><b>${n} ต้น (${pct.toFixed(0)}%)</b></div>
     <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${PIN_COLORS[h]}"></div></div></div>`; }).join("");
 }
+
 // =========================================================
 // 🧮 ส่วนที่ 2: คำนวณเรียลไทม์ และพรีวิวรูปภาพ
 // =========================================================
@@ -249,7 +254,6 @@ fileInput?.addEventListener("change", () => {
           <div style="margin-top: 8px; font-size: 0.82rem; color: #556; line-height: 1.4;">
             <span style="color: var(--green2); font-weight: 600;">📸 เลือกสำเร็จ:</span> ${esc(file.name)}
             <br><span style="color: #778;">ขนาดไฟล์ต้นฉบับ: ${fileSizeMB} MB</span>
-            <span style="color: #007bff; font-weight: 600;">(ระบบจะบีบอัดไฟล์ภาพให้อัตโนมัติ)</span>
           </div>
         </div>`;
     };
@@ -264,7 +268,7 @@ function clearSelectedImage() {
 }
 
 // =========================================================
-// 💾 ส่วนที่ 3: บันทึกข้อมูล (พร้อมพิกัด)
+// 💾 ส่วนที่ 3: บันทึกข้อมูลสำหรับคนทั่วไป (ส่งเฉพาะข้อมูลพื้นฐาน)
 // =========================================================
 form?.addEventListener("submit", async function(e) {
   e.preventDefault();
@@ -284,11 +288,7 @@ form?.addEventListener("submit", async function(e) {
   }
 
   submitBtn.disabled = true;
-  submitBtn.innerHTML = "⏳ กำลังบันทึก...";
-
-  let selectedHealth = "สมบูรณ์ดี";
-  if (f.get("health") === "fair") selectedHealth = "ต้องเฝ้าระวัง";
-  if (f.get("health") === "bad") selectedHealth = "ต้องดูแลด่วน";
+  submitBtn.innerHTML = "⏳ กำลังส่งข้อมูล...";
 
   const dbhText = document.getElementById("cDbh").textContent.replace(" ซม.", "").trim();
   const co2Text = document.getElementById("cCo2").textContent.replace(" กก.", "").trim();
@@ -307,18 +307,18 @@ form?.addEventListener("submit", async function(e) {
       canvas.getContext("2d").drawImage(img, 0, 0, width, height);
       const pureBase64Text = canvas.toDataURL("image/jpeg", 0.75).split(",")[1];
 
+      const isUnknownName = document.getElementById("unknownNameChk")?.checked;
+      const treeNameVal = isUnknownName ? "ไม่ทราบชื่อ" : (f.get("name") || "ไม่ทราบชื่อ");
+
       const payload = {
-        treeName: f.get("name") || "",
-        scienceName: f.get("sci") || "-",
-        treeType: f.get("type") || "",
+        action: "add",
+        treeName: treeNameVal,
         locationFound: f.get("zone") || "",
         approxHeight: f.get("height") || "0",
         girthSize: f.get("girth") || "0",
         dbh: dbhText,
         co2: co2Text,
-        treeHealth: selectedHealth,
         coordinator: f.get("surveyor") || "",
-        note: f.get("note") || "-",
         imageBase64: pureBase64Text,
         imageType: "image/jpeg",
         latitude: f.get("lat"),
@@ -329,16 +329,16 @@ form?.addEventListener("submit", async function(e) {
         const response = await fetch(GAS_WEB_APP_URL, { method: "POST", body: JSON.stringify(payload) });
         const result = await response.json();
         if (result.status === "success") {
-          alert("🎉 บันทึกข้อมูล รูปภาพ และตำแหน่งต้นไม้สำเร็จ!");
+          alert("🎉 บันทึกข้อมูลสำเร็จ! ข้อมูลถูกส่งไปรอทีมรุกขกรตรวจสอบชื่อวิทยาศาสตร์และสุขภาพต้นไม้แล้ว");
           form.reset();
           loadTreeData();
           document.getElementById("mapSection")?.scrollIntoView({ behavior: "smooth" });
         } else {
-          alert("เกิดข้อผิดพลาดจากเซิร์ฟเวอร์: " + result.message);
+          alert("เกิดข้อผิดพลาด: " + result.message);
         }
       } catch (error) {
         console.error(error);
-        alert("❌ การเชื่อมต่อล้มเหลว กรุณาตรวจสอบอินเทอร์เน็ตหรือลิงก์ Web App");
+        alert("❌ การเชื่อมต่อล้มเหลว กรุณาตรวจสอบอินเทอร์เน็ต");
       } finally {
         submitBtn.disabled = false;
         submitBtn.innerHTML = oldText;
@@ -350,14 +350,13 @@ form?.addEventListener("submit", async function(e) {
 /* ===== ส่งออก CSV ===== */
 if (document.getElementById("btnExport")) {
   document.getElementById("btnExport").onclick = ()=>{
-    const head = "รหัส,ชื่อ,ชื่อวิทยาศาสตร์,ประเภท,บริเวณ,ความสูง(ม.),เส้นรอบวง(ซม.),DBH(ซม.),CO2(กก.),สุขภาพ,ผู้สำรวจ,ละติจูด,ลองจิจูด,หมายเหตุ";
-    const rows = trees.map(t=>[t.code,t.name,t.sci,t.type,t.zone,t.height,t.girth,dbh(t.girth).toFixed(1),co2(t.girth,t.height).toFixed(1),HEALTH_TH[t.health],t.surveyor,hasPos(t)?t.lat:"",hasPos(t)?t.lng:"",(t.note||"").replace(/,/g,"；")].join(","));
+    const head = "รหัส,ชื่อ,ชื่อวิทยาศาสตร์,ประเภท,บริเวณ,ความสูง(ม.),เส้นรอบวง(ซม.),DBH(ซม.),CO2(กก.),สุขภาพ,ผู้สำรวจ,สถานะ,ผู้ตรวจสอบ,ละติจูด,ลองจิจูด,หมายเหตุ";
+    const rows = trees.map(t=>[t.code,t.name,t.sci,t.type,t.zone,t.height,t.girth,dbh(t.girth).toFixed(1),co2(t.girth,t.height).toFixed(1),HEALTH_TH[t.health],t.surveyor,t.status,t.verifiedBy,hasPos(t)?t.lat:"",hasPos(t)?t.lng:"",(t.note||"").replace(/,/g,"；")].join(","));
     const blob = new Blob(["\uFEFF"+head+"\n"+rows.join("\n")],{type:"text/csv;charset=utf-8"});
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "ฐานข้อมูลต้นไม้_ท่าม่วง.csv"; a.click();
   };
 }
 
-/* ===== ตัวกรอง → อัปเดตการ์ดและแผนที่ ===== */
 ["searchBox","filterType","filterHealth"].forEach(id=>{
   const el = document.getElementById(id);
   if(el) el.addEventListener("input", ()=>{ renderTrees(); renderMap(); });
@@ -370,8 +369,9 @@ if (document.getElementById("btnReset")) {
     renderTrees(); renderMap();
   };
 }
+
 // =========================================================
-// 🗺️ ส่วนที่ 4: แผนที่ต้นไม้ (แยกไอคอนตามประเภท) + ปักหมุดในแบบบันทึก
+// 🗺️ ส่วนที่ 4: แผนที่ต้นไม้ + ปักหมุด
 // =========================================================
 const isTouch = window.matchMedia("(pointer: coarse)").matches;
 let mainMap = null, pickMap = null, mainReady = false, pickReady = false;
@@ -381,7 +381,6 @@ let mainMarkers = [];
 function mapStyle(){
   const satUrl = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
   const osmUrl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-
   return {
     version: 8,
     sources: {
@@ -395,19 +394,18 @@ function mapStyle(){
   };
 }
 
-
 class LayerToggle {
   onAdd(map){
     this._c = document.createElement("div");
     this._c.className = "maplibregl-ctrl maplibregl-ctrl-group";
     const b = document.createElement("button");
     b.type = "button"; b.title = "สลับดาวเทียม / แผนที่"; b.textContent = "🗺️";
-    let sat = true;
+    let sat = false;
     b.onclick = () => {
       sat = !sat;
       map.setLayoutProperty("sat", "visibility", sat ? "visible" : "none");
       map.setLayoutProperty("osm", "visibility", sat ? "none" : "visible");
-      b.textContent = sat ? "🗺️" : "🛰️";
+      b.textContent = sat ? "🛰️" : "🗺️";
     };
     this._c.appendChild(b);
     return this._c;
@@ -432,7 +430,7 @@ function addTreeLayer(map, small){
     id: "trees", type: "circle", source: "trees",
     paint: {
       "circle-color": ["match", ["get", "health"],
-        "good", PIN_COLORS.good, "fair", PIN_COLORS.fair, "bad", PIN_COLORS.bad, "#777"],
+        "good", PIN_COLORS.good, "fair", PIN_COLORS.fair, "bad", PIN_COLORS.bad, "#6c757d"],
       "circle-radius": small ? ["interpolate", ["linear"], ["zoom"], 17, 4, 21, 9] : 8,
       "circle-stroke-width": 1.5,
       "circle-stroke-color": "#fff",
@@ -451,13 +449,8 @@ function renderMap(){
 
     filteredPinned.forEach(t => {
       const el = document.createElement("div");
-      el.textContent = t.icon; // 🌳 🌸 🍎 🌿
-      el.style.cssText = `
-        width: 34px; height: 34px; border-radius: 50%;
-        background: #fff; border: 3px solid ${PIN_COLORS[t.health] || "#2e8b57"};
-        display: flex; align-items: center; justify-content: center;
-        font-size: 18px; cursor: pointer; box-shadow: 0 3px 8px rgba(0,0,0,0.35);
-      `;
+      el.textContent = t.icon;
+      el.style.cssText = `width: 34px; height: 34px; border-radius: 50%; background: #fff; border: 3px solid ${PIN_COLORS[t.health] || "#6c757d"}; display: flex; align-items: center; justify-content: center; font-size: 18px; cursor: pointer; box-shadow: 0 3px 8px rgba(0,0,0,0.35);`;
 
       const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 18 })
         .setHTML(`<b>${t.icon} ${esc(t.name)}</b><br><small>${t.code} · ${esc(t.zone)}</small>`);
@@ -520,29 +513,19 @@ function initMainMap(){
     minZoom: MAP_MIN_ZOOM, maxZoom: MAP_MAX_ZOOM,
     dragRotate: false, pitchWithRotate: false, fadeDuration: 0,
     cooperativeGestures: isTouch,
-    attributionControl: { compact: true },
-    locale: {
-      "CooperativeGesturesHandler.WindowsHelpText": "กด Ctrl ค้างไว้แล้วเลื่อนลูกกลิ้งเพื่อซูม",
-      "CooperativeGesturesHandler.MacHelpText": "กด ⌘ ค้างไว้แล้วเลื่อนเพื่อซูม",
-      "CooperativeGesturesHandler.MobileHelpText": "ใช้สองนิ้วเลื่อนแผนที่ หรือกดปุ่ม ⛶ เพื่อเต็มจอ"
-    }
+    attributionControl: { compact: true }
   });
   mainMap.touchZoomRotate.disableRotation();
   mainMap.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
   mainMap.addControl(new maplibregl.FullscreenControl(), "top-right");
-  mainMap.addControl(new maplibregl.GeolocateControl({
-    positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
+  mainMap.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), "top-right");
   mainMap.addControl(new LayerToggle(), "top-right");
   mainMap.addControl(new maplibregl.ScaleControl(), "bottom-left");
 
-  mainMap.on("load", () => {
-    mainReady = true;
-    renderMap();
-  });
+  mainMap.on("load", () => { mainReady = true; renderMap(); });
   new ResizeObserver(() => mainMap.resize()).observe(el);
 }
 
-/* ---------- ปักหมุดในแบบบันทึก (แบบ Grab) ---------- */
 function setPickStatus(text, cls = ""){
   const s = document.getElementById("pickStatus");
   if (!s) return;
@@ -592,23 +575,19 @@ function initPicker(){
 
   document.getElementById("btnPickGps").onclick = () => {
     if (!navigator.geolocation) return setPickStatus("❌ อุปกรณ์นี้ไม่รองรับ GPS", "warn");
-    setPickStatus("📡 กำลังหาตำแหน่ง... (ครั้งแรกให้กด “อนุญาต”)");
+    setPickStatus("📡 กำลังหาตำแหน่ง...");
     navigator.geolocation.getCurrentPosition(p => {
       const c = { lng: p.coords.longitude, lat: p.coords.latitude };
-      gpsNote = `(GPS ±${Math.round(p.coords.accuracy)} ม. เลื่อนปรับให้ตรงพุ่มไม้ได้)`;
+      gpsNote = `(GPS ±${Math.round(p.coords.accuracy)} ม.)`;
       setPicked(c, gpsNote);
       pickMap.flyTo({ center: [c.lng, c.lat], zoom: 19.5 }, { fromUser: true });
     }, err => setPickStatus("❌ หาตำแหน่งไม่ได้: " + err.message, "warn"),
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
   };
   document.getElementById("btnPickClear").onclick = clearPicked;
-
   new ResizeObserver(() => pickMap.resize()).observe(el);
 }
 
-// =========================================================
-// 📱 ส่วนที่ 5: เมนูมือถือ (☰)
-// =========================================================
 (function initBurger(){
   const burger = document.getElementById("burger");
   const menu = document.getElementById("menu");
@@ -616,17 +595,12 @@ function initPicker(){
   const setOpen = open => {
     menu.classList.toggle("open", open);
     burger.textContent = open ? "✕" : "☰";
-    burger.setAttribute("aria-expanded", open);
   };
   burger.addEventListener("click", e => { e.stopPropagation(); setOpen(!menu.classList.contains("open")); });
   menu.querySelectorAll("a").forEach(a => a.addEventListener("click", () => setOpen(false)));
   document.addEventListener("click", e => { if (!menu.contains(e.target)) setOpen(false); });
-  window.addEventListener("resize", () => { if (window.innerWidth > 860) setOpen(false); });
 })();
 
-// =========================================================
-// 🚀 เริ่มทำงาน
-// =========================================================
 initMainMap();
 initPicker();
 window.addEventListener("DOMContentLoaded", loadTreeData);
