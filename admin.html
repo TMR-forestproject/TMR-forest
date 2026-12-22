@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบจัดการข้อมูลทีมรุกขกร | TMR-Forest</title>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .admin-wrap { max-width: 1100px; margin: 40px auto; padding: 0 20px; }
+    .login-card { max-width: 400px; margin: 80px auto; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 32px; box-shadow: 0 10px 30px rgba(0,0,0,.06); text-align: center; }
+    .login-card input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid var(--line); border-radius: 10px; font-family: inherit; }
+    .task-card { display: grid; grid-template-columns: 280px 1fr; gap: 24px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 20px; margin-bottom: 20px; box-shadow: 0 4px 15px rgba(0,0,0,.04); }
+    .task-img { width: 100%; height: 240px; object-fit: cover; border-radius: 12px; background: #f0f4f0; }
+    .task-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .task-form input, .task-form select, .task-form textarea { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font-family: inherit; margin-top: 4px; }
+    .full-col { grid-column: 1 / -1; }
+    .badge-pending { background: #fff3cd; color: #856404; padding: 4px 10px; border-radius: 12px; font-size: .8rem; font-weight: 600; }
+    .badge-verified { background: #e8f5e9; color: #1b5e20; padding: 4px 10px; border-radius: 12px; font-size: .8rem; font-weight: 600; }
+    @media(max-width: 768px) { .task-card, .task-form { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body style="background: var(--cream);">
+
+<header class="nav">
+  <div class="nav-inner">
+    <a href="index.html" class="logo">🌳 TMR-Forest <span>| ระบบผู้เชี่ยวชาญ</span></a>
+    <nav style="display:flex;gap:16px">
+      <a href="index.html">← กลับหน้าหลัก</a>
+      <a href="report.html">สรุปรายงาน</a>
+      <a href="#" id="logoutBtn" style="display:none;color:#d9534f" onclick="logout()">ออกจากระบบ</a>
+    </nav>
+  </div>
+</header>
+
+<div id="loginSection" class="login-card">
+  <h2 style="color:var(--green);margin-bottom:8px">🔐 เข้าสู่ระบบทีมรุกขกร</h2>
+  <p style="font-size:.88rem;color:#667;margin-bottom:20px">สำหรับผู้เชี่ยวชาญและครูที่ปรึกษาเพื่อตรวจสอบข้อมูลพรรณไม้</p>
+  <form id="loginForm">
+    <input type="text" id="username" placeholder="ชื่อผู้ใช้ (เช่น admin)" required>
+    <input type="password" id="password" placeholder="รหัสผ่าน" required>
+    <button type="submit" class="btn" style="width:100%;background:var(--green);color:#fff;margin-top:12px">เข้าสู่ระบบ</button>
+  </form>
+</div>
+
+<div id="dashboardSection" class="admin-wrap" style="display:none">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:24px">
+    <div>
+      <h2 style="color:var(--green)">📋 รายการตรวจสอบข้อมูลต้นไม้</h2>
+      <p id="welcomeText" style="color:#556;font-size:.92rem"></p>
+    </div>
+    <div>
+      <select id="statusFilter" onchange="renderTasks()" style="padding:10px 14px;border-radius:10px;border:1px solid var(--line);font-family:inherit">
+        <option value="Pending">⏳ รอตรวจสอบ (Pending)</option>
+        <option value="Verified">✅ ตรวจสอบแล้ว (Verified)</option>
+        <option value="ALL">ทั้งหมด</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="taskList"><p style="text-align:center;padding:40px">⏳ กำลังโหลดข้อมูลจากฐานข้อมูล...</p></div>
+</div>
+
+<script>
+const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx5ClqNXVcOa3QWONcO-OLp6wWSiYorfIIE5FQ1NV6MKL3OUumfjPDslNH1JR-wuZI/exec";
+let allTrees = [];
+let currentUser = sessionStorage.getItem("tmr_admin_name") || "";
+
+function checkAuth() {
+  if (currentUser) {
+    document.getElementById("loginSection").style.display = "none";
+    document.getElementById("dashboardSection").style.display = "block";
+    document.getElementById("logoutBtn").style.display = "inline";
+    document.getElementById("welcomeText").textContent = `ผู้ปฏิบัติงาน: ${currentUser}`;
+    fetchTrees();
+  }
+}
+
+document.getElementById("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector("button");
+  btn.disabled = true; btn.textContent = "กำลังตรวจสอบ...";
+  try {
+    const res = await fetch(GAS_WEB_APP_URL, {
+      method: "POST",
+      body: JSON.stringify({
+        action: "login",
+        username: document.getElementById("username").value,
+        password: document.getElementById("password").value
+      })
+    });
+    const data = await res.json();
+    if (data.status === "success") {
+      currentUser = data.fullName;
+      sessionStorage.setItem("tmr_admin_name", currentUser);
+      checkAuth();
+    } else {
+      alert("❌ " + data.message);
+    }
+  } catch (err) {
+    alert("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้");
+  } finally {
+    btn.disabled = false; btn.textContent = "เข้าสู่ระบบ";
+  }
+});
+
+function logout() {
+  sessionStorage.removeItem("tmr_admin_name");
+  location.reload();
+}
+
+async function fetchTrees() {
+  const res = await fetch(GAS_WEB_APP_URL);
+  const json = await res.json();
+  if (json.status === "success") {
+    allTrees = json.data;
+    renderTasks();
+  }
+}
+
+function renderTasks() {
+  const filter = document.getElementById("statusFilter").value;
+  const list = allTrees.filter(t => filter === "ALL" || (t.status || "Pending") === filter);
+  const container = document.getElementById("taskList");
+
+  if (!list.length) {
+    container.innerHTML = `<div style="background:#fff;padding:40px;border-radius:16px;text-align:center;color:#778">🎉 ไม่มีรายการในหมวดหมู่นี้</div>`;
+    return;
+  }
+
+  container.innerHTML = list.map(t => `
+    <div class="task-card">
+      <div>
+        <img class="task-img" src="${t.imageUrl}" alt="รูปต้นไม้" onerror="this.src='TMR3.png'">
+        <div style="margin-top:10px;font-size:.84rem;color:#556">
+          <div><b>บริเวณ:</b> ${t.locationFound}</div>
+          <div><b>สูง:</b> ${t.approxHeight} ม. | <b>รอบวง:</b> ${t.girthSize} ซม.</div>
+          <div><b>ผู้สำรวจ:</b> ${t.coordinator}</div>
+          <a href="${t.rawImageUrl}" target="_blank" style="color:var(--green2);text-decoration:underline;font-size:.8rem">🔍 เปิดดูรูปต้นฉบับขนาดเต็ม</a>
+        </div>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <h3 style="color:var(--green)">ต้นที่ #${t.rowNumber - 1}: ${t.treeName}</h3>
+          <span class="${t.status === 'Verified' ? 'badge-verified' : 'badge-pending'}">
+            ${t.status === 'Verified' ? '✅ ตรวจสอบแล้ว' : '⏳ รอตรวจสอบ'}
+          </span>
+        </div>
+        <form class="task-form" onsubmit="verifyTree(event, ${t.rowNumber})">
+          <div>
+            <label style="font-size:.82rem;font-weight:600">ชื่อวิทยาศาสตร์ (Scientific Name) *</label>
+            <input type="text" name="scienceName" value="${t.scienceName || ''}" placeholder="เช่น Samanea saman" required>
+          </div>
+          <div>
+            <label style="font-size:.82rem;font-weight:600">ประเภทพรรณไม้ *</label>
+            <select name="treeType" required>
+              <option value="ไม้ยืนต้น" ${t.treeType==='ไม้ยืนต้น'?'selected':''}>ไม้ยืนต้น</option>
+              <option value="ไม้ดอก" ${t.treeType==='ไม้ดอก'?'selected':''}>ไม้ดอก</option>
+              <option value="ไม้ผล" ${t.treeType==='ไม้ผล'?'selected':''}>ไม้ผล</option>
+              <option value="ไม้พุ่ม" ${t.treeType==='ไม้พุ่ม'?'selected':''}>ไม้พุ่ม</option>
+            </select>
+          </div>
+          <div class="full-col">
+            <label style="font-size:.82rem;font-weight:600">การประเมินสุขภาพและความเสี่ยง *</label>
+            <select name="treeHealth" required>
+              <option value="สมบูรณ์ดี" ${t.treeHealth==='สมบูรณ์ดี'?'selected':''}>สมบูรณ์ดี — ใบเขียว โครงสร้างแข็งแรง</option>
+              <option value="ต้องเฝ้าระวัง" ${t.treeHealth==='ต้องเฝ้าระวัง'?'selected':''}>ต้องเฝ้าระวัง — มีกิ่งแห้ง/ใบเหลืองบางส่วน</option>
+              <option value="ต้องดูแลด่วน" ${t.treeHealth==='ต้องดูแลด่วน'?'selected':''}>ต้องดูแลด่วน — ลำต้นเป็นโพรง/เอียง/พาดสายไฟ</option>
+            </select>
+          </div>
+          <div class="full-col">
+            <label style="font-size:.82rem;font-weight:600">บันทึกเพิ่มเติม / ข้อเสนอแนะการดูแล</label>
+            <textarea name="note" rows="2" placeholder="เช่น ควรตัดแต่งกิ่งแห้งฝั่งทางเดิน, เป็นพืชสมุนไพร">${t.note || ''}</textarea>
+          </div>
+          <div class="full-col" style="text-align:right;margin-top:6px">
+            <button type="submit" class="btn" style="background:var(--green);color:#fff;padding:10px 24px">💾 บันทึกและยืนยันข้อมูล</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  `).join("");
+}
+
+async function verifyTree(e, rowNumber) {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const btn = e.target.querySelector("button");
+  btn.disabled = true; btn.textContent = "⏳ กำลังบันทึก...";
+
+  try {
+    const res = await fetch(GAS_WEB_APP_URL, {
+      method: "POST",
+      body: JSON.stringify({
+        action: "verify",
+        rowNumber: rowNumber,
+        scienceName: f.get("scienceName"),
+        treeType: f.get("treeType"),
+        treeHealth: f.get("treeHealth"),
+        note: f.get("note"),
+        verifiedBy: currentUser
+      })
+    });
+    const data = await res.json();
+    if (data.status === "success") {
+      alert("✅ ยืนยันข้อมูลเรียบร้อยแล้ว!");
+      fetchTrees();
+    } else {
+      alert("❌ " + data.message);
+    }
+  } catch (err) {
+    alert("เกิดข้อผิดพลาดในการบันทึก");
+  } finally {
+    btn.disabled = false; btn.textContent = "💾 บันทึกและยืนยันข้อมูล";
+  }
+}
+
+checkAuth();
+</script>
+</body>
+</html>
