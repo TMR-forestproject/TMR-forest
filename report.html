@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>รายงานสรุปฐานข้อมูลต้นไม้ | TMR-Forest</title>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .report-container { max-width: 900px; margin: 30px auto; background: #fff; padding: 40px; border-radius: 16px; border: 1px solid var(--line); }
+    .report-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid var(--green); padding-bottom: 16px; margin-bottom: 24px; }
+    .summary-boxes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 28px; }
+    .s-box { background: var(--cream); padding: 16px; border-radius: 12px; text-align: center; border: 1px solid var(--line); }
+    .s-box h3 { color: var(--green); font-size: 1.6rem; }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; margin-top: 16px; }
+    th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+    th { background: var(--green); color: #fff; }
+    .single-grid { display: grid; grid-template-columns: 300px 1fr; gap: 24px; margin-top: 20px; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff; }
+      .report-container { border: none; margin: 0; padding: 0; box-shadow: none; }
+    }
+    @media(max-width: 700px) { .summary-boxes { grid-template-columns: 1fr 1fr; } .single-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body style="background: var(--cream);">
+
+<div class="no-print" style="max-width:900px;margin:20px auto 0;padding:0 20px;display:flex;justify-content:space-between;align-items:center">
+  <a href="index.html" class="btn sm" style="background:#556">← กลับหน้าหลัก</a>
+  <div style="display:flex;gap:10px">
+    <a href="report.html" class="btn sm" style="background:var(--green2)">📊 รายงานภาพรวมทั้งหมด</a>
+    <button onclick="window.print()" class="btn sm">🖨️ พิมพ์ / บันทึกเป็น PDF</button>
+  </div>
+</div>
+
+<div class="report-container" id="reportContent">
+  <p style="text-align:center;padding:40px">⏳ กำลังจัดทำรายงาน...</p>
+</div>
+
+<script>
+const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx5ClqNXVcOa3QWONcO-OLp6wWSiYorfIIE5FQ1NV6MKL3OUumfjPDslNH1JR-wuZI/exec";
+const dbh = g => g / Math.PI;
+const bio = (g,h) => 0.0509 * 0.6 * Math.pow(dbh(g),2) * h;
+const co2 = (g,h) => bio(g,h) * 0.47 * 3.67;
+
+async function initReport() {
+  const res = await fetch(GAS_WEB_APP_URL);
+  const json = await res.json();
+  if (json.status !== "success") return;
+
+  const trees = json.data.map((item, idx) => ({
+    ...item,
+    code: `TMR-${String(idx + 1).padStart(3, "0")}`,
+    h: parseFloat(item.approxHeight || 0),
+    g: parseFloat(item.girthSize || 0)
+  }));
+
+  const targetCode = new URLSearchParams(location.search).get("tree");
+  const container = document.getElementById("reportContent");
+  const today = new Date().toLocaleDateString("th-TH", { year: "numeric", month: "long", day: "numeric" });
+
+  if (targetCode) {
+    const t = trees.find(x => x.code === targetCode);
+    if (!t) { container.innerHTML = "<p>ไม่พบข้อมูลต้นไม้รหัสนี้</p>"; return; }
+
+    container.innerHTML = `
+      <div class="report-header">
+        <div style="display:flex;align-items:center;gap:14px">
+          <img src="TMR3.png" style="width:60px;height:60px;object-fit:contain">
+          <div>
+            <h2 style="color:var(--green)">ทะเบียนประวัติและประเมินสุขภาพต้นไม้</h2>
+            <p style="font-size:.88rem;color:#556">โครงการ TMR-Forest โรงเรียนท่าม่วงราษฎร์บำรุง จังหวัดกาญจนบุรี</p>
+          </div>
+        </div>
+        <div style="text-align:right">
+          <b style="font-size:1.2rem;color:var(--green)">${t.code}</b><br>
+          <small style="color:#667">วันที่ออกรายงาน: ${today}</small>
+        </div>
+      </div>
+
+      <div class="single-grid">
+        <div>
+          <img src="${t.imageUrl}" style="width:100%;border-radius:12px;border:1px solid #ddd" onerror="this.src='TMR3.png'">
+          <p style="font-size:.8rem;color:#667;margin-top:8px;text-align:center">พิกัด GPS: ${t.latitude}, ${t.longitude}</p>
+        </div>
+        <div>
+          <h3 style="color:var(--green);font-size:1.4rem">${t.treeName}</h3>
+          <p style="font-style:italic;color:#667;margin-bottom:14px">${t.scienceName || "อยู่ระหว่างรอระบุชื่อวิทยาศาสตร์"}</p>
+          <table>
+            <tr><th style="width:40%">รายการข้อมูล</th><th>รายละเอียด</th></tr>
+            <tr><td>ประเภทพรรณไม้</td><td>${t.treeType || "-"}</td></tr>
+            <tr><td>บริเวณที่พบ</td><td>${t.locationFound}</td></tr>
+            <tr><td>ความสูงโดยประมาณ</td><td>${t.h} เมตร</td></tr>
+            <tr><td>เส้นรอบวงลำต้น (GBH)</td><td>${t.g} เซนติเมตร</td></tr>
+            <tr><td>เส้นผ่านศูนย์กลาง (DBH)</td><td>${dbh(t.g).toFixed(2)} เซนติเมตร</td></tr>
+            <tr><td>การกักเก็บคาร์บอน (CO₂)</td><td><b>${co2(t.g, t.h).toFixed(2)} กิโลกรัม</b></td></tr>
+            <tr><td>ผลการประเมินสุขภาพ</td><td><b>${t.treeHealth || "รอการประเมิน"}</b></td></tr>
+            <tr><td>ผู้สำรวจข้อมูล</td><td>${t.coordinator}</td></tr>
+            <tr><td>ผู้ตรวจสอบทางวิชาการ</td><td>${t.verifiedBy || "รอการยืนยัน"}</td></tr>
+            <tr><td>ข้อเสนอแนะจากรุกขกร</td><td>${t.note || "-"}</td></tr>
+          </table>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const total = trees.length;
+  const verified = trees.filter(t => t.status === "Verified").length;
+  const totalCo2 = trees.reduce((s, t) => s + co2(t.g, t.h), 0);
+  const dangerCount = trees.filter(t => (t.treeHealth || "").includes("ด่วน") || (t.treeHealth || "").includes("เฝ้าระวัง")).length;
+
+  container.innerHTML = `
+    <div class="report-header">
+      <div style="display:flex;align-items:center;gap:14px">
+        <img src="TMR3.png" style="width:60px;height:60px;object-fit:contain">
+        <div>
+          <h2 style="color:var(--green)">รายงานสรุปฐานข้อมูลพรรณไม้ในโรงเรียน</h2>
+          <p style="font-size:.88rem;color:#556">โครงการนวัตกรรม TMR-Forest โรงเรียนท่าม่วงราษฎร์บำรุง</p>
+        </div>
+      </div>
+      <div style="text-align:right;font-size:.85rem;color:#667">วันที่ออกรายงาน<br><b>${today}</b></div>
+    </div>
+
+    <div class="summary-boxes">
+      <div class="s-box"><h3>${total}</h3><p>ต้นไม้ที่สำรวจทั้งหมด</p></div>
+      <div class="s-box"><h3>${verified}</h3><p>ยืนยันโดยรุกขกรแล้ว</p></div>
+      <div class="s-box"><h3>${Math.round(totalCo2).toLocaleString()}</h3><p>กก. CO₂ สะสมรวม</p></div>
+      <div class="s-box"><h3 style="color:#d9534f">${dangerCount}</h3><p>ต้นที่ต้องดูแล/เฝ้าระวัง</p></div>
+    </div>
+
+    <h3 style="color:var(--green);margin-bottom:8px">บัญชีรายชื่อต้นไม้ทั้งหมด</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>รหัส</th>
+          <th>ชื่อต้นไม้ (ไทย)</th>
+          <th>ชื่อวิทยาศาสตร์</th>
+          <th>บริเวณ</th>
+          <th>DBH (ซม.)</th>
+          <th>CO₂ (กก.)</th>
+          <th>สุขภาพ</th>
+          <th>สถานะ</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${trees.map(t => `
+          <tr>
+            <td>${t.code}</td>
+            <td><b>${t.treeName}</b></td>
+            <td style="font-style:italic">${t.scienceName || "-"}</td>
+            <td>${t.locationFound}</td>
+            <td>${dbh(t.g).toFixed(1)}</td>
+            <td>${co2(t.g, t.h).toFixed(1)}</td>
+            <td>${t.treeHealth || "-"}</td>
+            <td>${t.status === "Verified" ? "✅ ยืนยันแล้ว" : "⏳ รอตรวจ"}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+
+initReport();
+</script>
+</body>
+</html>
